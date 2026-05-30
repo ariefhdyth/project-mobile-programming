@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hive_flutter/hive_flutter.dart'; // Import Hive
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -10,7 +11,6 @@ class DashboardScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Ucapan Selamat Datang
           const Text(
             'Halo, Pemilik UMKM! 👋',
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
@@ -21,52 +21,92 @@ class DashboardScreen extends StatelessWidget {
           ),
           const SizedBox(height: 24),
 
-          // Grid untuk Kartu Statistik
-          GridView.count(
-            crossAxisCount: 2, // Membagi menjadi 2 kolom
-            crossAxisSpacing: 16,
-            mainAxisSpacing: 16,
-            shrinkWrap:
-                true, // Agar GridView bisa bersanding dengan Widget lain di dalam ScrollView
-            physics:
-                const NeverScrollableScrollPhysics(), // Scroll utama ditangani oleh SingleChildScrollView
-            children: [
-              // Kartu 1: Total Produksi
-              _buildStatCard(
-                title: 'Total Produksi',
-                value: '150 Pcs',
-                icon: Icons.precision_manufacturing,
-                color: Colors.teal,
-              ),
-              // Kartu 2: Total Distribusi
-              _buildStatCard(
-                title: 'Total Distribusi',
-                value: '80 Pcs',
-                icon: Icons.local_shipping,
-                color: Colors.orange,
-              ),
-              // Kartu 3: Sisa Stok
-              _buildStatCard(
-                title: 'Sisa Stok Gudang',
-                value: '70 Pcs',
-                icon: Icons.warehouse,
-                color: Colors.purple,
-              ),
-              // Kartu 4: Total Mitra/Toko
-              _buildStatCard(
-                title: 'Mitra Aktif',
-                value: '2 Toko',
-                icon: Icons.store,
-                color: Colors.blue,
-              ),
-            ],
+          // Memantau perubahan di data Produksi
+          ValueListenableBuilder(
+            valueListenable: Hive.box('produksiBox').listenable(),
+            builder: (context, Box prodBox, _) {
+              // Memantau perubahan di data Distribusi
+              return ValueListenableBuilder(
+                valueListenable: Hive.box('distribusiBox').listenable(),
+                builder: (context, Box distBox, _) {
+                  // === LOGIKA MENGHITUNG TOTAL PRODUKSI ===
+                  int totalProduksi = 0;
+                  for (var i = 0; i < prodBox.length; i++) {
+                    final data = prodBox.getAt(i) as Map;
+                    // Menghapus teks ' Pcs' agar bisa dihitung sebagai angka
+                    String jmlString = data['jumlah'].toString().replaceAll(
+                      ' Pcs',
+                      '',
+                    );
+                    totalProduksi += int.tryParse(jmlString) ?? 0;
+                  }
+
+                  // === LOGIKA MENGHITUNG TOTAL DISTRIBUSI ===
+                  int totalDistribusi = 0;
+                  List<String> daftarMitra = []; // Untuk menghitung mitra unik
+
+                  for (var i = 0; i < distBox.length; i++) {
+                    final data = distBox.getAt(i) as Map;
+                    String jmlString = data['jumlah'].toString().replaceAll(
+                      ' Pcs',
+                      '',
+                    );
+                    totalDistribusi += int.tryParse(jmlString) ?? 0;
+
+                    // Catat nama toko tujuan jika belum ada di list
+                    String? tujuan = data['tujuan'];
+                    if (tujuan != null && !daftarMitra.contains(tujuan)) {
+                      daftarMitra.add(tujuan);
+                    }
+                  }
+
+                  // === LOGIKA MENGHITUNG SISA STOK ===
+                  int sisaStok = totalProduksi - totalDistribusi;
+
+                  // Tampilan Grid Kartu Statistik dengan data asli
+                  return GridView.count(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 16,
+                    mainAxisSpacing: 16,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    children: [
+                      _buildStatCard(
+                        title: 'Total Produksi',
+                        value: '$totalProduksi Pcs',
+                        icon: Icons.precision_manufacturing,
+                        color: Colors.teal,
+                      ),
+                      _buildStatCard(
+                        title: 'Total Distribusi',
+                        value: '$totalDistribusi Pcs',
+                        icon: Icons.local_shipping,
+                        color: Colors.orange,
+                      ),
+                      _buildStatCard(
+                        title: 'Sisa Stok Gudang',
+                        value: '$sisaStok Pcs',
+                        icon: Icons.warehouse,
+                        color: Colors.purple,
+                      ),
+                      _buildStatCard(
+                        title: 'Mitra Aktif',
+                        value: '${daftarMitra.length} Toko',
+                        icon: Icons.store,
+                        color: Colors.blue,
+                      ),
+                    ],
+                  );
+                },
+              );
+            },
           ),
         ],
       ),
     );
   }
 
-  // Helper Method untuk membuat Kartu Statistik agar tidak menulis kode berulang
+  // Helper Method untuk membuat Kartu Statistik
   Widget _buildStatCard({
     required String title,
     required String value,

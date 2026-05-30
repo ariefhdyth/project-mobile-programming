@@ -1,9 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/produksi_screen.dart';
 import 'screens/distribusi_screen.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized(); // Pastikan binding sudah siap sebelum inisialisasi Hive
+  await Hive.initFlutter(); // Inisialisasi Hive untuk Flutter
+
+  // Membuka Box (Tabel) sebelum aplikasi berjalan
+  await Hive.openBox('produksiBox');
+  await Hive.openBox('distribusiBox');
+
   runApp(const MyApp());
 }
 

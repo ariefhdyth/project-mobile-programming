@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'tambah_produksi_screen.dart';
 
 class ProduksiScreen extends StatelessWidget {
@@ -6,65 +7,103 @@ class ProduksiScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Data dummy (palsu) untuk melihat desain UI
-    final List<Map<String, String>> riwayatProduksi = [
-      {
-        'produk': 'Keripik Pisang Manis',
-        'jumlah': '50 Bungkus',
-        'tanggal': '30 Mei 2026',
-        'status': 'Selesai',
-      },
-      {
-        'produk': 'Keripik Singkong Balado',
-        'jumlah': '100 Bungkus',
-        'tanggal': '29 Mei 2026',
-        'status': 'Diproses',
-      },
-    ];
-
     return Scaffold(
-      // Kita pakai Scaffold lagi di sini khusus agar bisa meletakkan tombol mengambang (FAB)
-      body: ListView.builder(
-        padding: const EdgeInsets.all(16.0),
-        itemCount: riwayatProduksi.length,
-        itemBuilder: (context, index) {
-          final data = riwayatProduksi[index];
+      body: ValueListenableBuilder(
+        valueListenable: Hive.box('produksiBox').listenable(),
+        builder: (context, Box box, _) {
+          if (box.isEmpty) {
+            return const Center(
+              child: Text(
+                'Belum ada data produksi.\nKlik tombol + untuk menambah data.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.grey, fontSize: 16),
+              ),
+            );
+          }
 
-          return Card(
-            elevation: 2,
-            margin: const EdgeInsets.only(bottom: 12),
-            child: ListTile(
-              leading: const CircleAvatar(
-                backgroundColor: Colors.teal,
-                child: Icon(Icons.inventory_2, color: Colors.white),
-              ),
-              title: Text(
-                data['produk']!,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              subtitle: Text(
-                'Jumlah: ${data['jumlah']} \nTanggal: ${data['tanggal']}',
-              ),
-              trailing: Chip(
-                label: Text(
-                  data['status']!,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
+          return ListView.builder(
+            padding: const EdgeInsets.all(16.0),
+            itemCount: box.length,
+            itemBuilder: (context, index) {
+              final itemKey = box.keyAt(index);
+              final data = box.getAt(index) as Map;
+
+              return Dismissible(
+                key: Key(itemKey.toString()),
+                direction: DismissDirection.endToStart,
+                background: Container(
+                  alignment: Alignment.centerRight,
+                  padding: const EdgeInsets.only(right: 20.0),
+                  decoration: BoxDecoration(
+                    color: Colors.red,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: const Icon(
+                    Icons.delete,
+                    color: Colors.white,
+                    size: 30,
                   ),
                 ),
-                backgroundColor: data['status'] == 'Selesai'
-                    ? Colors.green.shade100
-                    : Colors.orange.shade100,
-                side: BorderSide.none,
-              ),
-              isThreeLine: true,
-            ),
+                onDismissed: (direction) {
+                  // Hapus data dari database Hive
+                  box.deleteAt(index);
+
+                  // Notifikasi sukses hapus
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('${data['produk']} berhasil dihapus'),
+                      backgroundColor: Colors.red.shade400,
+                      duration: const Duration(seconds: 2),
+                    ),
+                  );
+                },
+                child: Card(
+                  elevation: 2,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: ListTile(
+                    //  Menambahkan OnTap untuk masuk ke halaman edit dengan mengirim data yang mau diedit
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => TambahProduksiScreen(
+                            index: index, // Mengirim index data yang mau diedit
+                            initialData: data, // Mengirim data lamanya
+                          ),
+                        ),
+                      );
+                    },
+                    leading: const CircleAvatar(
+                      backgroundColor: Colors.teal,
+                      child: Icon(Icons.inventory_2, color: Colors.white),
+                    ),
+                    title: Text(
+                      data['produk'] ?? 'Produk Tidak Diketahui',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    subtitle: Text(
+                      'Jumlah: ${data['jumlah']} \nTanggal: ${data['tanggal']}',
+                    ),
+                    trailing: Chip(
+                      label: Text(
+                        data['status'] ?? '-',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      backgroundColor: Colors.green.shade100,
+                      side: BorderSide.none,
+                    ),
+                    isThreeLine: true,
+                  ),
+                ),
+              );
+            },
           );
         },
       ),
-
-      // Tombol Tambah Produksi (Floating Action Button)
       floatingActionButton: FloatingActionButton(
         onPressed: () {
           Navigator.push(
